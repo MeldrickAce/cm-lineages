@@ -693,6 +693,7 @@ CREATE TABLE IF NOT EXISTS cats (
   birth_moon INTEGER,                      -- NULL = unknown
   death_moon INTEGER,                      -- NULL = alive
   allegiance TEXT NOT NULL DEFAULT '',     -- one-line pelt description (v1 called it 'pelt', v2 renamed the column; UI label is Pelt again as of v6.6)
+  cmlink TEXT NOT NULL DEFAULT '',        -- v2: catmaster profile link
   death_cause TEXT NOT NULL DEFAULT '',
   afterlife TEXT NOT NULL DEFAULT '',
   notes TEXT NOT NULL DEFAULT '',
@@ -732,7 +733,7 @@ CREATE INDEX IF NOT EXISTS idx_rel_tree ON relationships(tree_id);
 CREATE INDEX IF NOT EXISTS idx_links_project ON cat_links(project_id);
 
 `;
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2;
 const IDB_NAME = "cm-lineage", IDB_STORE = "sqlite", IDB_KEY = "main";
 
 let SQL = null;   // sql.js module
@@ -811,6 +812,10 @@ async function initDb() {
 function migrate() {
   if (!metaGet("schema_version")) { metaSet("schema_version", String(SCHEMA_VERSION)); return; } // fresh DB, already current shape
   let v = Number(metaGet("schema_version"));
+  if (v === 1) { // v2: add catmaster profile link
+    db.run("ALTER TABLE cats ADD COLUMN cmlink TEXT NOT NULL DEFAULT ''");
+    metaSet("schema_version", "2"); v = 2;
+  }
 }
 
 /* v5: a cat is dead if it has a death moon OR the explicit deceased flag (imports without dates) */
@@ -2021,10 +2026,10 @@ function copySelectionToTree(tid, linkCopies, connectExisting = false) { // v0.1
     if (existing != null) { map[id] = existing; connected++; continue; } // no duplicate, no profile transfer
     const c = catById(id);
     run(`INSERT INTO cats(tree_id,name,former_names,gender,sexuality,clan_id,rank,birth_moon,death_moon,
-         allegiance,death_cause,afterlife,notes,portrait,pos_dx,pos_dy,branch_collapsed,deceased,pinned)
-         VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+         allegiance,death_cause,afterlife,notes,cmlink,portrait,pos_dx,pos_dy,branch_collapsed,deceased,pinned)
+         VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       [tid, c.name, c.former_names, c.gender, c.sexuality, c.clan_id, c.rank, c.birth_moon, c.death_moon,
-       c.allegiance, c.death_cause, c.afterlife, c.notes,
+       c.allegiance, c.death_cause, c.afterlife, c.notes, c.cmlink,
        c.portrait, c.pos_dx || 0, c.pos_dy || 0, c.branch_collapsed || 0, c.deceased || 0, c.pinned || 0]);
     map[id] = lastId();
   let relN = 0, reconnected = 0;
@@ -2549,7 +2554,7 @@ function selectCat(id) {
   profileDirty = false;
   const markDirty = () => { profileDirty = true; refreshLinkGate(); };
   for (const fid of ["f_name", "f_rank", "f_gender", "f_sexuality", "f_clan", "f_birth", "f_death",
-                     "f_deceased", "f_allegiance", "f_former", "f_deathcause", "f_afterlife", "f_notes"]) {
+                     "f_deceased", "f_allegiance", "f_cmlink", "f_former", "f_deathcause", "f_afterlife", "f_notes"]) {
     const el = $(fid);
     if (el && el.addEventListener) el.addEventListener("input", markDirty);
   }
@@ -2631,12 +2636,12 @@ function writeProfile(id) {
     $("f_gender").value, $("f_sexuality").value,
     num($("f_clan").value), $("f_rank").value,
     num($("f_birth").value), death,
-    $("f_allegiance").value,
+    $("f_allegiance").value, $("f_cmlink"),
     $("f_deathcause").value, $("f_afterlife").value, $("f_notes").value,
     death !== null || $("f_deceased").checked ? 1 : 0
   ];
   let sql = `UPDATE cats SET name=?,former_names=?,gender=?,sexuality=?,clan_id=?,rank=?,
-    birth_moon=?,death_moon=?,allegiance=?,death_cause=?,afterlife=?,notes=?,deceased=?`;
+    birth_moon=?,death_moon=?,allegiance=?,cmlink=?,death_cause=?,afterlife=?,notes=?,deceased=?`;
   if (pendingPortrait !== undefined) { sql += ",portrait=?"; params.push(pendingPortrait); }
   sql += " WHERE id=?"; params.push(id);
   run(sql, params);
@@ -2647,10 +2652,10 @@ function writeProfile(id) {
     const src = catById(id);
     for (const gid of group)
       run(`UPDATE cats SET name=?,former_names=?,gender=?,sexuality=?,clan_id=?,rank=?,
-        birth_moon=?,death_moon=?,deceased=?,allegiance=?,
+        birth_moon=?,death_moon=?,deceased=?,allegiance=?,cmlink=?,
         death_cause=?,afterlife=?,notes=?,portrait=? WHERE id=?`,
         [src.name, src.former_names, src.gender, src.sexuality, src.clan_id, src.rank,
-         src.birth_moon, src.death_moon, src.deceased, src.allegiance, src.death_cause, src.afterlife, src.notes, src.portrait, gid]);
+         src.birth_moon, src.death_moon, src.deceased, src.allegiance, src.cmlink, src.death_cause, src.afterlife, src.notes, src.portrait, gid]);
   }
   pendingPortrait = undefined; // written (or unchanged) — don't rewrite on the next save
   NEW_CATS.delete(id);
@@ -3088,13 +3093,13 @@ const TIPS = {
   f_death: "The day this cat left. Leave it empty if the cat is still with you.",
   f_deceased: "Check this box if the cat has left but you do not know when.",
   f_allegiance: "A short line about the cat's pelt: fur color and markings, like golden tabby with white paws.",
+  f_cmlink: "The link that leads to this cat in-game.",
   f_portrait: "Add a small picture of this cat. Pick a file, or click the picture box and press Ctrl+V to paste a copied screenshot.",
   f_pinned: "Pin this cat's spot on the canvas. Tidy will leave pinned cats where you put them.",
   f_former: "Names this cat had before. Put a comma between each name.",
   f_deathcause: "Why the cat left, like sold to X.",
   f_afterlife: "Where the cat went. It changes how the portrait is drawn.",
   f_notes: "Your own notes about this cat. Anything you want to remember.",
-  f_cmlink: "The link that leads to this cat in-game.",
   linkTarget: "Is this same cat in another tree? Pick that copy here, then press Link. Linked copies share one profile.",
   relType: "Pick how the two cats are related to each other. “Sibling of” shares parents; “littermates” also aligns their birthdays.",
   relTarget: "Pick the other cat you want to connect to this one."
@@ -3289,11 +3294,11 @@ function importProjectJson(data) {
     const catMap = {};
     for (const c of (t.cats || [])) {
       run(`INSERT INTO cats(tree_id,name,former_names,gender,sexuality,clan_id,rank,birth_moon,death_moon,
-           allegiance,death_cause,afterlife,notes,portrait,pos_dx,pos_dy,branch_collapsed,deceased,pinned)
-           VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+           allegiance,cmlink,death_cause,afterlife,notes,portrait,pos_dx,pos_dy,branch_collapsed,deceased,pinned)
+           VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
         [tid, c.name, c.former_names || "", c.gender || "unset", c.sexuality || "unset",
          c.clan_id != null ? clanMap[c.clan_id] ?? null : null, c.rank || "", c.birth_moon ?? null, c.death_moon ?? null,
-         c.allegiance ?? c.pelt ?? "", // v1 exports say 'pelt'; v7 adds skills
+         c.allegiance ?? c.pelt ?? "", c.cmlink || "", // v1 exports say 'pelt'
          c.death_cause || "", c.afterlife || "", c.notes || "", c.portrait || "", c.pos_dx || 0, c.pos_dy || 0, c.branch_collapsed || 0,
          c.deceased ? 1 : (c.death_moon != null ? 1 : 0), c.pinned ? 1 : 0]); // pre-v5 exports: derive deceased from death moon; pre-v9: unpinned
       catMap[c.id] = catMapAll[c.id] = lastId();
