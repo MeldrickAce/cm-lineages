@@ -2496,6 +2496,7 @@ function selectCat(id) {
       <input type="checkbox" id="f_pinned"${c.pinned ? " checked" : ""} style="width:auto">
       📌 Pin position</label></div>
     <details class="exsec"><summary>Extended profile</summary><div>
+      <div class="field"><label>Link to Cat</label><input id="f_cmlink" value="${esc(c.cmlink)}" placeholder="catmaster.eu/cats/cat-id"></div>
       <div class="field"><label>Former names</label><input id="f_former" value="${esc(c.former_names)}" placeholder="Squirrelkit, Squirrelpaw"></div>
       <div class="field-row">
         <div class="field"><label>Leave Reason</label><input id="f_deathcause" value="${esc(c.death_cause)}"></div>
@@ -3093,6 +3094,7 @@ const TIPS = {
   f_deathcause: "Why the cat left, like sold to X.",
   f_afterlife: "Where the cat went. It changes how the portrait is drawn.",
   f_notes: "Your own notes about this cat. Anything you want to remember.",
+  f_cmlink: "The link that leads to this cat in-game.",
   linkTarget: "Is this same cat in another tree? Pick that copy here, then press Link. Linked copies share one profile.",
   relType: "Pick how the two cats are related to each other. “Sibling of” shares parents; “littermates” also aligns their birthdays.",
   relTarget: "Pick the other cat you want to connect to this one."
