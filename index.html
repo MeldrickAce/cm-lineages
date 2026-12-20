@@ -225,7 +225,9 @@
   </div>
   <div id="sbResize" title="Drag to resize the profile panel"></div>
   <div id="sidebar">
-    <div class="sb-head"><h2 id="sbTitle">No cat selected</h2><button id="btnCloseCat" style="display:none">✕</button></div>
+    <div class="sb-head"><h2 id="sbTitle">No cat selected</h2>
+      <button id="btnLinkCM" style="display:none"> Go to Cat</button>
+      <button id="btnCloseCat" style="display:none">✕</button></div>
     <div id="sbBody"><p class="muted">Select a cat on the canvas, or press <b>＋ Add cat</b> to begin.</p></div>
     <div class="sb-actions" id="sbActions" style="display:none">
       <button id="btnSaveCat" class="primary">Save</button>
@@ -2463,6 +2465,7 @@ function selectCat(id) {
   if (kits.length) relHtml += "<div class='muted'>Kits</div><div class='rel-list'>" + kits.map(r => parentRow(r, r.cat_b)).join("") + "</div>";
 
   $("sbTitle").textContent = c.name;
+  $("btnLinkCM").style.display = "";
   $("btnCloseCat").style.display = "";
   $("sbActions").style.display = "";
   $("sbBody").innerHTML = `
@@ -2697,6 +2700,9 @@ $("btnDeleteCat").onclick = () => {
   NEW_CATS.delete(c.id);
   state.selectedId = null; showEmptySidebar(); renderAll();
 };
+$("btnLinkCM").onclick = () => {
+  const c = catById(state.selectedId);
+  window.open(c.cmlink,'_blank')}
 $("btnCloseCat").onclick = () => { flushAutosave(); state.selectedId = null; showEmptySidebar(); renderAll(); };
 
 /* ── Toolbar: selectors, timeline, theme ──────────────── */
