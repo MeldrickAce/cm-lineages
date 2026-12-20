@@ -2364,6 +2364,7 @@ function quickAdd(catId, kind) {
    member count + an editable tree description. */
 function showEmptySidebar() {
   flushAutosave(); // v9.1
+  $("btnLinkCM").style.display = "none";
   $("btnCloseCat").style.display = "none";
   $("sbActions").style.display = "none";
   const catCount = tid => row("SELECT COUNT(*) AS n FROM cats WHERE tree_id=?", [tid]).n;
@@ -2701,6 +2702,7 @@ $("btnDeleteCat").onclick = () => {
   state.selectedId = null; showEmptySidebar(); renderAll();
 };
 $("btnLinkCM").onclick = () => {
+  flushAutosave();
   const c = catById(state.selectedId);
   window.open(c.cmlink,'_blank')}
 $("btnCloseCat").onclick = () => { flushAutosave(); state.selectedId = null; showEmptySidebar(); renderAll(); };
